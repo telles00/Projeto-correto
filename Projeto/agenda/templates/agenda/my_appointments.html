@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Início · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .wrap { max-width: 900px; }
+
+  .dash-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+  }
+  .dash-head h1 { font-size: 24px; margin-bottom: 2px; }
+
+  table.agenda { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table.agenda th {
+    text-align: left;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.agenda td { padding: 13px 14px; border-bottom: 1px solid var(--border); font-size: 13.5px; vertical-align: middle; }
+  table.agenda tr:last-child td { border-bottom: none; }
+  .a-time { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .a-doctor { font-weight: 600; }
+  .a-muted { color: var(--ink-muted); }
+  .pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 9px; border-radius: 2px; white-space: nowrap; }
+  .pill-scheduled, .pill-rescheduled { background: var(--teal-soft); color: var(--teal); }
+  .pill-cancelled { background: var(--rose-soft); color: var(--rose); }
+  .pill-completed { background: var(--slate-soft); color: var(--ink-muted); }
+  .a-actions { white-space: nowrap; text-align: right; }
+  .a-actions a { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; margin-left: 10px; }
+
+  .empty-state {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 40px 24px;
+    text-align: center;
+    color: var(--ink-muted);
+  }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(28, 43, 51, 0.45);
+    align-items: center; justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--surface);
+    border-radius: var(--radius);
+    max-width: 480px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 28px;
+  }
+  .modal-box h2 { font-size: 19px; margin-bottom: 4px; }
+  .modal-box .modal-sub { color: var(--ink-muted); font-size: 13px; margin-bottom: 20px; }
+  .modal-close {
+    float: right;
+    background: none; border: none; cursor: pointer;
+    font-size: 18px; color: var(--ink-muted); line-height: 1;
+  }
+</style>
+
+<div class="dash-head">
+  <div>
+    <span class="eyebrow">MedAgenda / Início</span>
+    <h1>Olá, {{ user.first_name|default:user.username }}!</h1>
+  </div>
+  <button type="button" class="btn" onclick="document.getElementById('bookModal').classList.add('open')">
+    + Nova Consulta
+  </button>
+</div>
+
+{% if messages %}
+  <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h5 style="font-family: 'Fraunces', serif; font-size: 16px; margin-bottom: 4px;">Minha Agenda</h5>
+<p class="a-muted" style="font-size: 13px; margin-bottom: 14px;">Suas consultas agendadas.</p>
+
+<table class="agenda">
+  <thead>
+    <tr>
+      <th>Data</th>
+      <th>Horário</th>
+      <th>Médico</th>
+      <th>Tipo</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for appt in appointments %}
+      <tr>
+        <td class="a-muted">{{ appt.start_time|date:"d/m/Y" }}</td>
+        <td class="a-time">{{ appt.start_time|date:"H:i" }}</td>
+        <td class="a-doctor">{{ appt.doctor }}</td>
+        <td class="a-muted">{{ appt.get_appointment_type_display }}</td>
+        <td><span class="pill pill-{{ appt.status }}">{{ appt.get_status_display }}</span></td>
+        <td class="a-actions">
+          {% if appt.can_be_modified %}
+            <a href="{% url 'agenda:reschedule' appt.pk %}">Remarcar</a>
+            <a href="{% url 'agenda:cancel' appt.pk %}" style="color: var(--rose);">Cancelar</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="a-muted" style="text-align: center; padding: 30px;">Nenhuma consulta agendada.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- MODAL: Nova Consulta -->
+<div class="modal-overlay" id="bookModal">
+  <div class="modal-box">
+    <button type="button" class="modal-close" onclick="document.getElementById('bookModal').classList.remove('open')">&times;</button>
+    <h2>Agendar Consulta</h2>
+    <p class="modal-sub">Preencha as informações para o agendamento.</p>
+
+    {% if form.errors %}
+      <ul class="messages">
+        {% for field in form %}
+          {% for error in field.errors %}
+            <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">{{ field.label }}: {{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <form method="post" action="{% url 'agenda:patient_book_appointment' %}">
+      {% csrf_token %}
+      <p>
+        <label for="{{ form.doctor.id_for_label }}">Médico Responsável</label>
+        {{ form.doctor }}
+      </p>
+      <p>
+        <label for="{{ form.start_time.id_for_label }}">Data e horário</label>
+        {{ form.start_time }}
+      </p>
+      <p>
+        <label for="{{ form.appointment_type.id_for_label }}">Tipo de agendamento</label>
+        {{ form.appointment_type }}
+      </p>
+      <p>
+        <label for="{{ form.reason.id_for_label }}">Observações e alergias</label>
+        {{ form.reason }}
+      </p>
+      <button type="submit" class="btn">Confirmar e Salvar</button>
+      <button type="button" class="btn-ghost" onclick="document.getElementById('bookModal').classList.remove('open')">Cancelar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

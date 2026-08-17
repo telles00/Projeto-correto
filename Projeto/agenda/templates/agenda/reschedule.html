@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Remarcar Consulta · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .wrap { max-width: 640px; }
+</style>
+
+<div class="page-head" style="border-bottom: none; margin-bottom: 20px;">
+  <span class="eyebrow">Editando consulta</span>
+  <h1>Remarcar consulta</h1>
+  <p>Escolha uma nova data e horário. A disponibilidade do médico será verificada automaticamente.</p>
+</div>
+
+{% if messages %}
+  <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="card" style="max-width: 420px;">
+  {% if form.non_field_errors or form.start_time.errors %}
+    <ul class="messages">
+      {% for error in form.start_time.errors %}
+        <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">{{ error }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <p>
+      <label for="{{ form.start_time.id_for_label }}">Nova data e horário</label>
+      {{ form.start_time }}
+    </p>
+    <button type="submit" class="btn">Confirmar novo horário</button>
+    <a href="{% url 'agenda:my_appointments' %}" class="btn-ghost">Cancelar</a>
+  </form>
+</div>
+{% endblock %}

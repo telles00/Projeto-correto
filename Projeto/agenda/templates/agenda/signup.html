@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Cadastro · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .auth-shell {
+    min-height: calc(100vh - 200px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 36px 32px;
+    box-shadow: 0 1px 2px rgba(28, 43, 51, 0.04), 0 8px 24px rgba(28, 43, 51, 0.05);
+  }
+  .auth-icon {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--teal-soft);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+  }
+  .auth-head { text-align: center; margin-bottom: 28px; }
+  .auth-head h1 { font-size: 22px; margin-bottom: 4px; }
+  .auth-head p { color: var(--ink-muted); font-size: 13.5px; margin: 0; }
+  .auth-check {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 4px 0 18px;
+  }
+  .auth-check label {
+    display: flex; align-items: center; gap: 8px;
+    text-transform: none; font-family: 'Inter', sans-serif; font-size: 13.5px; color: var(--ink-muted);
+    margin: 0;
+  }
+  .auth-check input[type="checkbox"] { width: auto; }
+  .auth-foot { text-align: center; margin-top: 18px; font-size: 13.5px; color: var(--ink-muted); }
+</style>
+
+<div class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="auth-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"></path>
+          <polyline points="3 12 7 12 9 16 12 8 14 14 16 12 21 12"></polyline>
+        </svg>
+      </div>
+      <h1>MedAgenda</h1>
+      <p>Sistema de Agendamento e Gestão de Consultório</p>
+    </div>
+
+    {% if form.errors %}
+      <ul class="messages">
+        {% for field in form %}
+          {% for error in field.errors %}
+            <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">
+              {{ field.label }}: {{ error }}
+            </li>
+          {% endfor %}
+        {% endfor %}
+        {% for error in form.non_field_errors %}
+          <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">{{ error }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <p>
+        <label for="{{ form.email.id_for_label }}">E-mail</label>
+        {{ form.email }}
+      </p>
+      <p>
+        <label for="{{ form.phone.id_for_label }}">Telefone</label>
+        {{ form.phone }}
+      </p>
+      <p>
+        <label for="{{ form.cpf.id_for_label }}">CPF</label>
+        {{ form.cpf }}
+      </p>
+      <p>
+        <label for="{{ form.username.id_for_label }}">Usuário</label>
+        {{ form.username }}
+      </p>
+      <p>
+        <label for="{{ form.password1.id_for_label }}">Senha</label>
+        {{ form.password1 }}
+      </p>
+      <p>
+        <label for="{{ form.password2.id_for_label }}">Confirme a senha</label>
+        {{ form.password2 }}
+      </p>
+
+      <div class="auth-check">
+        <label><input type="checkbox"> Lembrar-me</label>
+      </div>
+
+      <button type="submit" class="btn" style="width: 100%; text-align: center;">Entrar</button>
+    </form>
+
+    <p class="auth-foot">
+      Já tem uma conta? <a href="{% url 'login' %}">Entrar</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

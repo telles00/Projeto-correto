@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Gestão de Pacientes · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .wrap { max-width: 1040px; }
+
+  .subnav { display: flex; gap: 8px; margin-bottom: 22px; }
+  .subnav a {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    color: var(--ink-muted);
+    border: 1px solid var(--border);
+  }
+  .subnav a:hover { text-decoration: none; border-color: var(--teal); color: var(--teal); }
+  .subnav a.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .filter-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    gap: 12px;
+    align-items: end;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-bar .field { flex: 1; min-width: 160px; }
+  .filter-bar label { margin-bottom: 6px; }
+  .filter-bar input, .filter-bar select { margin: 0; }
+
+  table.patients { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table.patients th {
+    text-align: left;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.patients td { padding: 13px 14px; border-bottom: 1px solid var(--border); font-size: 13.5px; vertical-align: middle; }
+  table.patients tr:last-child td { border-bottom: none; }
+  .p-name { font-weight: 600; }
+  .p-cpf, .p-date { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; }
+  .p-muted { color: var(--ink-muted); }
+  .pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 9px; border-radius: 2px; white-space: nowrap; }
+  .pill-active { background: var(--teal-soft); color: var(--teal); }
+  .pill-inactive { background: var(--rose-soft); color: var(--rose); }
+
+  .page-actions { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(28, 43, 51, 0.45);
+    align-items: center; justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--surface);
+    border-radius: var(--radius);
+    max-width: 520px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 28px;
+  }
+  .modal-box h2 { font-size: 19px; margin-bottom: 4px; }
+  .modal-box .modal-sub { color: var(--ink-muted); font-size: 13px; margin-bottom: 20px; }
+  .modal-close {
+    float: right;
+    background: none; border: none; cursor: pointer;
+    font-size: 18px; color: var(--ink-muted); line-height: 1;
+  }
+</style>
+
+<div class="page-head" style="border-bottom: none; margin-bottom: 4px;">
+  <span class="eyebrow">MedAgenda / Pacientes</span>
+  <h1>Gestão de Pacientes</h1>
+</div>
+
+<div class="subnav">
+  <a href="{% url 'agenda:doctor_appointments' %}">Consultas</a>
+  <a href="{% url 'agenda:patient_list' %}" class="active">Pacientes</a>
+</div>
+
+{% if messages %}
+  <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="page-actions">
+  <button type="button" class="btn" onclick="document.getElementById('bookModal').classList.add('open')">
+    + Agendar Consulta
+  </button>
+</div>
+
+<form method="get" class="filter-bar">
+  <div class="field">
+    <label>Buscar por nome ou CPF</label>
+    <input type="text" name="q" value="{{ query }}" placeholder="Digite para buscar...">
+  </div>
+  <div class="field">
+    <label>Status</label>
+    <select name="status">
+      <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+      <option value="active" {% if status_filter == "active" %}selected{% endif %}>Ativo</option>
+      <option value="inactive" {% if status_filter == "inactive" %}selected{% endif %}>Inativo</option>
+    </select>
+  </div>
+  <div class="field">
+    <label>Convênio</label>
+    <select name="convenio">
+      <option value="" {% if not convenio_filter %}selected{% endif %}>Todos</option>
+      {% for value, label in convenio_choices %}
+        <option value="{{ value }}" {% if convenio_filter == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field" style="flex: 0;">
+    <button type="submit" class="btn">Filtrar</button>
+  </div>
+</form>
+
+<table class="patients">
+  <thead>
+    <tr>
+      <th>Nome completo</th>
+      <th>CPF</th>
+      <th>Telefone</th>
+      <th>Última consulta</th>
+      <th>Próxima consulta</th>
+      <th>Status</th>
+      <th>Convênio</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="p-name">{{ row.patient.get_full_name|default:row.patient.username }}</td>
+        <td class="p-cpf">{{ row.patient.cpf|default:"—" }}</td>
+        <td class="p-muted">{{ row.patient.phone|default:"—" }}</td>
+        <td class="p-date p-muted">
+          {% if row.last_appt %}{{ row.last_appt.start_time|date:"d/m/Y" }}{% else %}Sem histórico{% endif %}
+        </td>
+        <td class="p-date p-muted">
+          {% if row.next_appt %}{{ row.next_appt.start_time|date:"d/m/Y" }}{% else %}Sem agendamento{% endif %}
+        </td>
+        <td>
+          {% if row.patient.is_active_patient %}
+            <span class="pill pill-active">Ativo</span>
+          {% else %}
+            <span class="pill pill-inactive">Inativo</span>
+          {% endif %}
+        </td>
+        <td class="p-muted">{{ row.patient.get_convenio_display|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="p-muted" style="text-align: center; padding: 30px;">Nenhum paciente encontrado.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- MODAL: Agendar Consulta -->
+<div class="modal-overlay" id="bookModal">
+  <div class="modal-box">
+    <button type="button" class="modal-close" onclick="document.getElementById('bookModal').classList.remove('open')">&times;</button>
+    <h2>Agendar Consulta</h2>
+    <p class="modal-sub">Preencha as informações para agendar a nova sessão do paciente.</p>
+
+    {% if book_form.errors %}
+      <ul class="messages">
+        {% for field in book_form %}
+          {% for error in field.errors %}
+            <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">{{ field.label }}: {{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <form method="post" action="{% url 'agenda:doctor_book_appointment' %}">
+      {% csrf_token %}
+      <p>
+        <label for="{{ book_form.patient.id_for_label }}">Paciente</label>
+        {{ book_form.patient }}
+      </p>
+      <p>
+        <label for="{{ book_form.start_time.id_for_label }}">Data e horário</label>
+        {{ book_form.start_time }}
+      </p>
+      <p>
+        <label for="{{ book_form.appointment_type.id_for_label }}">Tipo de agendamento</label>
+        {{ book_form.appointment_type }}
+      </p>
+      <p>
+        <label for="{{ book_form.reason.id_for_label }}">Observações e alergias</label>
+        {{ book_form.reason }}
+      </p>
+      <button type="submit" class="btn">Confirmar e Salvar</button>
+      <button type="button" class="btn-ghost" onclick="document.getElementById('bookModal').classList.remove('open')">Cancelar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

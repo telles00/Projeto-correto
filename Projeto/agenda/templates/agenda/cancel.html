@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Cancelar Consulta · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .wrap { max-width: 640px; }
+</style>
+
+<div class="page-head" style="border-bottom: none; margin-bottom: 20px;">
+  <span class="eyebrow" style="color: var(--rose);">Cancelando consulta</span>
+  <h1>Cancelar esta consulta?</h1>
+  <p>Esta ação não pode ser desfeita. Se quiser, nos conte o motivo — isso ajuda a clínica a se organizar.</p>
+</div>
+
+{% if messages %}
+  <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="card" style="max-width: 420px;">
+  <form method="post">
+    {% csrf_token %}
+    <p>
+      <label for="{{ form.reason.id_for_label }}">Motivo (opcional)</label>
+      {{ form.reason }}
+    </p>
+    <button type="submit" class="btn danger">Confirmar cancelamento</button>
+    <a href="{% url 'agenda:my_appointments' %}" class="btn-ghost">Manter consulta</a>
+  </form>
+</div>
+{% endblock %}
