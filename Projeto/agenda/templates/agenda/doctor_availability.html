@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Minha Disponibilidade · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .subnav { display: flex; gap: 8px; margin-bottom: 22px; }
+  .subnav a {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    color: var(--ink-muted);
+    border: 1px solid var(--border);
+  }
+  .subnav a:hover { text-decoration: none; border-color: var(--teal); color: var(--teal); }
+  .subnav a.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  table.avail { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 24px; }
+  table.avail th {
+    text-align: left;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.avail td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+  table.avail tr:last-child td { border-bottom: none; }
+  .avail-time { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .avail-actions { text-align: right; }
+  .avail-actions form { display: inline; }
+  .avail-actions button {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 5px 9px;
+    cursor: pointer;
+    color: var(--ink-muted);
+  }
+  .avail-actions button:hover { border-color: var(--rose); color: var(--rose); }
+
+  .add-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+  .add-form .field { flex: 1; min-width: 140px; }
+  .add-form label { margin-bottom: 6px; }
+
+  .hint { color: var(--ink-muted); font-size: 13px; margin-bottom: 20px; }
+</style>
+
+<div class="page-head" style="border-bottom: none; margin-bottom: 4px;">
+  <span class="eyebrow">MedAgenda / Disponibilidade</span>
+  <h1>Minha disponibilidade</h1>
+</div>
+
+<div class="subnav">
+  <a href="{% url 'agenda:doctor_appointments' %}">Consultas</a>
+  <a href="{% url 'agenda:patient_list' %}">Pacientes</a>
+  <a href="{% url 'agenda:doctor_availability' %}" class="active">Disponibilidade</a>
+</div>
+
+{% if messages %}
+  <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+{% endif %}
+
+<p class="hint">
+  Defina os horários em que você atende. Enquanto nenhum horário estiver cadastrado, sua agenda fica aberta o tempo todo. Assim que adicionar o primeiro horário, apenas esses períodos ficarão disponíveis para agendamento.
+</p>
+
+<table class="avail">
+  <thead>
+    <tr>
+      <th>Dia</th>
+      <th>Início</th>
+      <th>Fim</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for w in windows %}
+      <tr>
+        <td>{{ w.get_weekday_display }}</td>
+        <td class="avail-time">{{ w.start_time|time:"H:i" }}</td>
+        <td class="avail-time">{{ w.end_time|time:"H:i" }}</td>
+        <td class="avail-actions">
+          <form method="post" action="{% url 'agenda:delete_availability' w.pk %}">
+            {% csrf_token %}
+            <button type="submit">Remover</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4" class="a-muted" style="text-align: center; padding: 24px; color: var(--ink-muted);">Nenhum horário cadastrado ainda.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="card">
+  <h3 style="font-size: 16px; margin-bottom: 14px;">Adicionar horário</h3>
+  {% if form.errors %}
+    <ul class="messages">
+      {% for field in form %}
+        {% for error in field.errors %}
+          <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">{{ field.label }}: {{ error }}</li>
+        {% endfor %}
+      {% endfor %}
+      {% for error in form.non_field_errors %}
+        <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">{{ error }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <form method="post" class="add-form">
+    {% csrf_token %}
+    <div class="field">
+      <label for="{{ form.weekday.id_for_label }}">Dia da semana</label>
+      {{ form.weekday }}
+    </div>
+    <div class="field">
+      <label for="{{ form.start_time.id_for_label }}">Início</label>
+      {{ form.start_time }}
+    </div>
+    <div class="field">
+      <label for="{{ form.end_time.id_for_label }}">Fim</label>
+      {{ form.end_time }}
+    </div>
+    <div class="field" style="flex: 0;">
+      <button type="submit" class="btn">Adicionar</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

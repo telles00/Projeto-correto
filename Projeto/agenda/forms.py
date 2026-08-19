@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
-from .models import Appointment, User, APPOINTMENT_DURATION
+from .models import Appointment, User, DoctorProfile, DoctorAvailability, APPOINTMENT_DURATION, is_within_availability
 
 
 import re
@@ -11,9 +11,8 @@ class PatientBookAppointmentForm(forms.Form):
     doctor = forms.ModelChoiceField(
         queryset=None, label="Médico Responsável", empty_label="Selecione um médico..."
     )
-    start_time = forms.DateTimeField(
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}), label="Data e horário"
-    )
+    start_time = forms.DateTimeField(widget=forms.HiddenInput())
+    
     appointment_type = forms.ChoiceField(choices=Appointment.AppointmentType.choices, label="Tipo de agendamento")
     reason = forms.CharField(
         required=False, widget=forms.Textarea, label="Observações e alergias"
@@ -30,6 +29,8 @@ class PatientBookAppointmentForm(forms.Form):
         if start <= timezone.now():
             raise forms.ValidationError("O horário deve ser no futuro.")
         if doctor:
+            if not is_within_availability(doctor, start):
+                raise forms.ValidationError("Este médico não atende neste horário. Verifique os horários disponíveis.")
             end = start + APPOINTMENT_DURATION
             overlapping = Appointment.objects.filter(
                 doctor=doctor,
@@ -44,9 +45,8 @@ class PatientBookAppointmentForm(forms.Form):
 
 class DoctorBookAppointmentForm(forms.Form):
     patient = forms.ModelChoiceField(queryset=User.objects.none(), label="Paciente")
-    start_time = forms.DateTimeField(
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}), label="Data e horário"
-    )
+    start_time = forms.DateTimeField(widget=forms.HiddenInput())
+    
     appointment_type = forms.ChoiceField(choices=Appointment.AppointmentType.choices, label="Tipo de agendamento")
     reason = forms.CharField(
         required=False, widget=forms.Textarea, label="Observações e alergias"
@@ -61,6 +61,10 @@ class DoctorBookAppointmentForm(forms.Form):
         start = self.cleaned_data["start_time"]
         if start <= timezone.now():
             raise forms.ValidationError("O horário deve ser no futuro.")
+
+        if not is_within_availability(self.doctor, start):
+            raise forms.ValidationError("Você não atende neste horário. Verifique seus horários cadastrados.")
+
         end = start + APPOINTMENT_DURATION
         overlapping = Appointment.objects.filter(
             doctor=self.doctor,
@@ -106,9 +110,7 @@ class PatientSignUpForm(UserCreationForm):
         return user
 
 class BookAppointmentForm(forms.Form):
-    start_time = forms.DateTimeField(
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"})
-    )
+    start_time = forms.DateTimeField(widget=forms.HiddenInput())
     reason = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={"placeholder": "Briefly describe why you're booking (optional)"})
@@ -123,6 +125,9 @@ class BookAppointmentForm(forms.Form):
         if start <= timezone.now():
             raise forms.ValidationError("Appointment time must be in the future.")
 
+        if not is_within_availability(self.doctor, start):
+            raise forms.ValidationError("O médico não atende neste horário. Verifique os horários disponíveis.")
+
         end = start + APPOINTMENT_DURATION
         overlapping = Appointment.objects.filter(
             doctor=self.doctor,
@@ -136,9 +141,7 @@ class BookAppointmentForm(forms.Form):
 
 
 class RescheduleForm(forms.Form):
-    start_time = forms.DateTimeField(
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"})
-    )
+    start_time = forms.DateTimeField(widget=forms.HiddenInput())
 
     def __init__(self, *args, doctor=None, exclude_appointment=None, **kwargs):
         self.doctor = doctor
@@ -149,6 +152,9 @@ class RescheduleForm(forms.Form):
         start = self.cleaned_data["start_time"]
         if start <= timezone.now():
             raise forms.ValidationError("New time must be in the future.")
+
+        if not is_within_availability(self.doctor, start):
+            raise forms.ValidationError("O médico não atende neste horário. Verifique os horários disponíveis.")
 
         end = start + APPOINTMENT_DURATION
         qs = Appointment.objects.filter(
@@ -163,6 +169,52 @@ class RescheduleForm(forms.Form):
             raise forms.ValidationError("Doctor is not available at this time.")
         return start
 
-
 class CancelForm(forms.Form):
     reason = forms.CharField(widget=forms.Textarea, required=False)
+
+class PatientProfileForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email", "phone", "cpf", "convenio"]
+        labels = {
+            "first_name": "Nome",
+            "last_name": "Sobrenome",
+            "email": "E-mail",
+            "phone": "Telefone",
+            "cpf": "CPF",
+            "convenio": "Convênio",
+        }
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        if User.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Este e-mail já está em uso por outra conta.")
+        return email
+
+    def clean_cpf(self):
+        cpf = self.cleaned_data["cpf"]
+        if cpf:
+            if not re.match(r"^\d{3}\.\d{3}\.\d{3}-\d{2}$", cpf):
+                raise forms.ValidationError("Digite o CPF no formato 000.000.000-00.")
+            if User.objects.filter(cpf=cpf).exclude(pk=self.instance.pk).exists():
+                raise forms.ValidationError("Este CPF já está em uso por outra conta.")
+        return cpf
+    
+    from .models import Appointment, User, DoctorProfile, DoctorAvailability, APPOINTMENT_DURATION, is_within_availability
+
+class DoctorAvailabilityForm(forms.ModelForm):
+    class Meta:
+        model = DoctorAvailability
+        fields = ["weekday", "start_time", "end_time"]
+        labels = {"weekday": "Dia da semana", "start_time": "Início", "end_time": "Fim"}
+        widgets = {
+            "start_time": forms.TimeInput(attrs={"type": "time"}),
+            "end_time": forms.TimeInput(attrs={"type": "time"}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start_time"), cleaned.get("end_time")
+        if start and end and end <= start:
+            raise forms.ValidationError("O horário de fim deve ser depois do horário de início.")
+        return cleaned

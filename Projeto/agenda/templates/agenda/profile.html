@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Meu Perfil · MedAgenda{% endblock %}
+{% block content %}
+<style>
+  .wrap { max-width: 620px; }
+</style>
+
+<div class="page-head" style="border-bottom: none; margin-bottom: 20px;">
+  <span class="eyebrow">MedAgenda / Perfil</span>
+  <h1>Meu perfil</h1>
+  <p>Mantenha seus dados atualizados para facilitar seu atendimento.</p>
+</div>
+
+{% if messages %}
+  <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="card" style="max-width: 480px;">
+  {% if form.errors %}
+    <ul class="messages">
+      {% for field in form %}
+        {% for error in field.errors %}
+          <li style="background: var(--rose-soft); color: var(--rose); border-left-color: var(--rose);">
+            {{ field.label }}: {{ error }}
+          </li>
+        {% endfor %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div style="display: flex; gap: 12px;">
+      <p style="flex: 1;">
+        <label for="{{ form.first_name.id_for_label }}">Nome</label>
+        {{ form.first_name }}
+      </p>
+      <p style="flex: 1;">
+        <label for="{{ form.last_name.id_for_label }}">Sobrenome</label>
+        {{ form.last_name }}
+      </p>
+    </div>
+    <p>
+      <label for="{{ form.email.id_for_label }}">E-mail</label>
+      {{ form.email }}
+    </p>
+    <p>
+      <label for="{{ form.phone.id_for_label }}">Telefone</label>
+      {{ form.phone }}
+    </p>
+    <p>
+      <label for="{{ form.cpf.id_for_label }}">CPF</label>
+      {{ form.cpf }}
+    </p>
+    <p>
+      <label for="{{ form.convenio.id_for_label }}">Convênio</label>
+      {{ form.convenio }}
+    </p>
+    <button type="submit" class="btn">Salvar alterações</button>
+    <a href="{% url 'agenda:my_appointments' %}" class="btn-ghost">Voltar</a>
+  </form>
+</div>
+{% endblock %}

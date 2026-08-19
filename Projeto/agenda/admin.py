@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import User, DoctorProfile, Appointment, AppointmentHistory
+from .models import User, DoctorProfile, DoctorAvailability, Appointment, AppointmentHistory
 
 
 class CustomUserAdmin(UserAdmin):
@@ -19,3 +20,4 @@ class AppointmentAdmin(admin.ModelAdmin):
 admin.site.register(User, CustomUserAdmin)
 admin.site.register(DoctorProfile)
 admin.site.register(AppointmentHistory)
+admin.site.register(DoctorAvailability)

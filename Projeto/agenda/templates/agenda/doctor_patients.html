@@ -91,6 +91,7 @@
 <div class="subnav">
   <a href="{% url 'agenda:doctor_appointments' %}">Consultas</a>
   <a href="{% url 'agenda:patient_list' %}" class="active">Pacientes</a>
+  <a href="{% url 'agenda:doctor_availability' %}">Disponibilidade</a>
 </div>
 
 {% if messages %}
@@ -176,7 +177,13 @@
     <h2>Agendar Consulta</h2>
     <p class="modal-sub">Preencha as informações para agendar a nova sessão do paciente.</p>
 
+    {% if own_schedule %}
+      <div style="background: var(--teal-soft); color: var(--teal); border-left: 3px solid var(--teal); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 18px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1.7;">
+        <strong>Seus horários</strong><br>{{ own_schedule|join:"<br>" }}
+      </div>
+    {% endif %}
     {% if book_form.errors %}
+
       <ul class="messages">
         {% for field in book_form %}
           {% for error in field.errors %}
@@ -193,9 +200,14 @@
         {{ book_form.patient }}
       </p>
       <p>
-        <label for="{{ book_form.start_time.id_for_label }}">Data e horário</label>
-        {{ book_form.start_time }}
+        <label for="slotDate">Data</label>
+        <input type="date" id="slotDate">
       </p>
+      <p>
+        <label for="slotTime">Horário disponível</label>
+        <select id="slotTime"><option value="">Selecione uma data...</option></select>
+      </p>
+      {{ book_form.start_time }}
       <p>
         <label for="{{ book_form.appointment_type.id_for_label }}">Tipo de agendamento</label>
         {{ book_form.appointment_type }}
@@ -209,4 +221,51 @@
     </form>
   </div>
 </div>
+{% if is_paginated %}
+  <div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px;">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="btn-ghost">← Anterior</a>
+    {% endif %}
+    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: var(--ink-muted); padding: 9px 4px;">
+      Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+    </span>
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="btn-ghost">Próxima →</a>
+    {% endif %}
+  </div>
+{% endif %}
+<script>
+  const dateInput = document.getElementById("slotDate");
+  const slotSelect = document.getElementById("slotTime");
+  const hiddenStart = document.getElementById("{{ book_form.start_time.id_for_label }}");
+  const ownDoctorId = {{ request.user.doctor_profile.pk }};
+
+  function loadSlots() {
+    const date = dateInput.value;
+    hiddenStart.value = "";
+    if (!date) {
+      slotSelect.innerHTML = '<option value="">Selecione uma data...</option>';
+      return;
+    }
+    slotSelect.innerHTML = '<option value="">Carregando...</option>';
+    fetch(`{% url 'agenda:available_slots' %}?doctor_id=${ownDoctorId}&date=${date}`)
+      .then(r => r.json())
+      .then(data => {
+        if (!data.slots.length) {
+          slotSelect.innerHTML = '<option value="">Nenhum horário disponível nesta data</option>';
+          return;
+        }
+        slotSelect.innerHTML = '<option value="">Selecione um horário...</option>';
+        data.slots.forEach(slot => {
+          const opt = document.createElement("option");
+          opt.value = slot;
+          opt.textContent = slot.split("T")[1];
+          slotSelect.appendChild(opt);
+        });
+      });
+  }
+
+  if (dateInput) dateInput.addEventListener("change", loadSlots);
+  if (slotSelect) slotSelect.addEventListener("change", () => { hiddenStart.value = slotSelect.value; });
+</script>
 {% endblock %}

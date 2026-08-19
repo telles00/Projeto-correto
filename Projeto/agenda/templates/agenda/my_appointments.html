@@ -74,9 +74,12 @@
     <span class="eyebrow">MedAgenda / Início</span>
     <h1>Olá, {{ user.first_name|default:user.username }}!</h1>
   </div>
-  <button type="button" class="btn" onclick="document.getElementById('bookModal').classList.add('open')">
-    + Nova Consulta
-  </button>
+  <div style="display: flex; gap: 8px;">
+    <a href="{% url 'agenda:patient_profile' %}" class="btn-ghost">Meu perfil</a>
+    <button type="button" class="btn" onclick="document.getElementById('bookModal').classList.add('open')">
+      + Nova Consulta
+    </button>
+  </div>
 </div>
 
 {% if messages %}
@@ -135,16 +138,22 @@
       </ul>
     {% endif %}
 
-    <form method="post" action="{% url 'agenda:patient_book_appointment' %}">
+        <form method="post" action="{% url 'agenda:patient_book_appointment' %}">
       {% csrf_token %}
       <p>
         <label for="{{ form.doctor.id_for_label }}">Médico Responsável</label>
         {{ form.doctor }}
       </p>
+            <div id="scheduleHint" style="display: none; background: var(--teal-soft); color: var(--teal); border-left: 3px solid var(--teal); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 18px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1.7;"></div>
       <p>
-        <label for="{{ form.start_time.id_for_label }}">Data e horário</label>
-        {{ form.start_time }}
+        <label for="slotDate">Data</label>
+        <input type="date" id="slotDate">
       </p>
+      <p>
+        <label for="slotTime">Horário disponível</label>
+        <select id="slotTime"><option value="">Selecione um médico e uma data...</option></select>
+      </p>
+      {{ form.start_time }}
       <p>
         <label for="{{ form.appointment_type.id_for_label }}">Tipo de agendamento</label>
         {{ form.appointment_type }}
@@ -158,4 +167,56 @@
     </form>
   </div>
 </div>
+
+<script>
+  const doctorSchedules = {{ doctor_schedules_json|safe }};
+  const doctorSelect = document.getElementById("{{ form.doctor.id_for_label }}");
+  const hintBox = document.getElementById("scheduleHint");
+  const dateInput = document.getElementById("slotDate");
+  const slotSelect = document.getElementById("slotTime");
+  const hiddenStart = document.getElementById("{{ form.start_time.id_for_label }}");
+
+  function updateScheduleHint() {
+    const doctorId = doctorSelect.value;
+    if (doctorId && doctorSchedules[doctorId]) {
+      hintBox.innerHTML = "<strong>Horários de atendimento</strong><br>" + doctorSchedules[doctorId].join("<br>");
+      hintBox.style.display = "block";
+    } else {
+      hintBox.style.display = "none";
+    }
+  }
+
+  function loadSlots() {
+    const doctorId = doctorSelect.value;
+    const date = dateInput.value;
+    hiddenStart.value = "";
+    if (!doctorId || !date) {
+      slotSelect.innerHTML = '<option value="">Selecione um médico e uma data...</option>';
+      return;
+    }
+    slotSelect.innerHTML = '<option value="">Carregando...</option>';
+    fetch(`{% url 'agenda:available_slots' %}?doctor_id=${doctorId}&date=${date}`)
+      .then(r => r.json())
+      .then(data => {
+        if (!data.slots.length) {
+          slotSelect.innerHTML = '<option value="">Nenhum horário disponível nesta data</option>';
+          return;
+        }
+        slotSelect.innerHTML = '<option value="">Selecione um horário...</option>';
+        data.slots.forEach(slot => {
+          const opt = document.createElement("option");
+          opt.value = slot;
+          opt.textContent = slot.split("T")[1];
+          slotSelect.appendChild(opt);
+        });
+      });
+  }
+
+  if (doctorSelect) {
+    doctorSelect.addEventListener("change", () => { updateScheduleHint(); loadSlots(); });
+    updateScheduleHint();
+  }
+  if (dateInput) dateInput.addEventListener("change", loadSlots);
+  if (slotSelect) slotSelect.addEventListener("change", () => { hiddenStart.value = slotSelect.value; });
+</script>
 {% endblock %}
