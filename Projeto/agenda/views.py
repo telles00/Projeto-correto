@@ -392,7 +392,7 @@ class RescheduleAppointmentView(LoginRequiredMixin, PatientOrDoctorMixin, FormVi
             new_start_time=new_start,
             changed_by=self.request.user,
         )
-        messages.success(self.request, "Appointment rescheduled.")
+        messages.success(self.request, "Consulta remarcada")
         return self._redirect_home()
 
 
